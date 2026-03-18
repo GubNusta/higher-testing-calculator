@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transport Service Cost Calculator</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f0f2f5;
+            color: #1a1a2e;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #1a1a2e;
+            color: #fff;
+            padding: 1.25rem 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        header svg { flex-shrink: 0; }
+
+        header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        header span {
+            font-size: 0.8rem;
+            opacity: 0.6;
+            margin-left: auto;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 2rem auto;
+            padding: 0 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            padding: 1.75rem;
+        }
+
+        .card-full { grid-column: 1 / -1; }
+
+        .card h2 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 2px solid #f0f2f5;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card h2 .icon {
+            width: 20px;
+            height: 20px;
+            background: #e8eaf6;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+        }
+
+        /* --- Address Inputs --- */
+        .address-group { margin-bottom: 1.25rem; }
+        .address-group:last-of-type { margin-bottom: 0; }
+
+        .address-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 0.35rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .address-group input,
+        .address-group gmp-place-autocomplete {
+            display: block;
+            width: 100%;
+        }
+
+        .address-group input {
+            padding: 0.65rem 0.85rem;
+            border: 1.5px solid #dde1e7;
+            border-radius: 7px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .address-group input:focus,
+        .address-group gmp-place-autocomplete:focus-within {
+            outline: none;
+            border-color: #5c6bc0;
+            box-shadow: 0 0 0 3px rgba(92,107,192,0.15);
+        }
+
+        .leg-label {
+            font-size: 0.7rem;
+            color: #888;
+            margin-top: 0.25rem;
+        }
+
+        .helper-note {
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin: 0.2rem 0 1rem;
+        }
+
+        .api-key-panel {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.85rem 1rem;
+            margin-bottom: 1rem;
+            border: 1px solid #dbe3f4;
+            border-radius: 10px;
+            background: #f8faff;
+        }
+
+        .api-key-copy {
+            flex: 1;
+        }
+
+        .api-key-copy strong {
+            display: block;
+            font-size: 0.84rem;
+            color: #111827;
+            margin-bottom: 0.2rem;
+        }
+
+        .api-key-copy span {
+            display: block;
+            font-size: 0.78rem;
+            color: #6b7280;
+            line-height: 1.4;
+        }
+
+        .api-key-actions {
+            display: flex;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .btn-secondary,
+        .btn-danger {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.65rem 0.9rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
+            border: 1px solid transparent;
+            background: #ffffff;
+        }
+
+        .btn-secondary {
+            color: #334155;
+            border-color: #cdd6ea;
+        }
+
+        .btn-secondary:hover {
+            background: #eef3ff;
+            border-color: #b6c4e8;
+        }
+
+        .btn-danger {
+            color: #b42318;
+            border-color: #f2b8b5;
+            background: #fff7f7;
+        }
+
+        .btn-danger:hover {
+            background: #fdecec;
+            border-color: #ea9d97;
+        }
+
+        .key-required-note {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.85rem 1rem;
+            border-radius: 8px;
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            color: #9a3412;
+            font-size: 0.83rem;
+        }
+
+        .key-required-note.visible {
+            display: block;
+        }
+
+        /* --- Dynamic stop rows --- */
+        .stop-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-end;
+            margin-bottom: 1rem;
+        }
+
+        .stop-row .address-group { flex: 1; margin-bottom: 0; }
+
+        .btn-remove-stop {
+            padding: 0.65rem 0.75rem;
+            background: #fff;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 7px;
+            cursor: pointer;
+            color: #c62828;
+            font-size: 1rem;
+            line-height: 1;
+            transition: background 0.15s;
+        }
+        .btn-remove-stop:hover { background: #fce4ec; }
+
+        .btn-add-stop {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            font-family: inherit;
+            border: 1.5px dashed #bbb;
+            border-radius: 7px;
+            background: transparent;
+            color: #555;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+            margin-bottom: 1.25rem;
+        }
+        .btn-add-stop:hover { border-color: #5c6bc0; color: #5c6bc0; }
+
+        /* --- Buttons --- */
+        .btn-calculate {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.8rem 1.75rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            font-family: inherit;
+            color: #fff;
+            background: #5c6bc0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            width: 100%;
+            justify-content: center;
+            margin-top: 1rem;
+        }
+        .btn-calculate:hover { background: #3f51b5; }
+        .btn-calculate:active { transform: scale(0.98); }
+        .btn-calculate:disabled {
+            background: #b0b0b0;
+            cursor: not-allowed;
+        }
+
+        /* --- Results --- */
+        .results-placeholder {
+            text-align: center;
+            padding: 2rem 1rem;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        .result-breakdown {
+            display: none;
+        }
+
+        .result-breakdown.visible { display: block; }
+
+        .summary-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .summary-metric {
+            background: #f7f8fc;
+            border: 1px solid #e6e9f3;
+            border-radius: 10px;
+            padding: 0.85rem 0.9rem;
+        }
+
+        .summary-metric .summary-label {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #6b7280;
+            margin-bottom: 0.35rem;
+        }
+
+        .summary-metric strong {
+            font-size: 1rem;
+            color: #1a1a2e;
+        }
+
+        .section-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #4b5563;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin: 1.1rem 0 0.65rem;
+        }
+
+        .route-order {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .route-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.45rem 0.7rem;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #334155;
+            font-size: 0.82rem;
+            border: 1px solid #dbe4ff;
+        }
+
+        .route-pill .step-number {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #5c6bc0;
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+
+        .summary-table-wrap {
+            overflow-x: auto;
+            border: 1px solid #e7ebf3;
+            border-radius: 10px;
+        }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        .summary-table thead {
+            background: #f7f8fc;
+        }
+
+        .summary-table th,
+        .summary-table td {
+            text-align: left;
+            padding: 0.75rem 0.8rem;
+            border-bottom: 1px solid #edf0f6;
+            vertical-align: top;
+        }
+
+        .summary-table th {
+            font-size: 0.74rem;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .summary-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table-emphasis {
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .pair-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .pair-card {
+            border: 1px solid #e7ebf3;
+            border-radius: 10px;
+            padding: 0.95rem;
+            background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+        }
+
+        .pair-card h4 {
+            font-size: 0.9rem;
+            margin-bottom: 0.55rem;
+            color: #1f2937;
+        }
+
+        .pair-card p {
+            font-size: 0.82rem;
+            color: #4b5563;
+            margin-bottom: 0.35rem;
+        }
+
+        .pair-card .pair-metric {
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-top: 0.6rem;
+        }
+
+        .route-leg {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.55rem 0;
+            border-bottom: 1px solid #f0f2f5;
+            font-size: 0.9rem;
+        }
+
+        .route-leg .leg-name { color: #555; }
+        .route-leg .leg-time { font-weight: 600; }
+
+        .total-time-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 0;
+            font-weight: 700;
+            font-size: 1rem;
+            border-top: 2px solid #1a1a2e;
+            margin-top: 0.5rem;
+        }
+
+        .pricing-section { margin-top: 1.5rem; }
+
+        .pricing-section h3 {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 0.75rem;
+        }
+
+        .price-line {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.4rem 0;
+            font-size: 0.9rem;
+            color: #444;
+        }
+
+        .price-line.total {
+            border-top: 2px solid #5c6bc0;
+            margin-top: 0.5rem;
+            padding-top: 0.75rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+
+        /* --- Map --- */
+        #map {
+            width: 100%;
+            height: 320px;
+            border-radius: 8px;
+            background: #e8eaf6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-size: 0.85rem;
+        }
+
+        /* --- Error banner --- */
+        .error-banner {
+            display: none;
+            background: #fce4ec;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+            border-radius: 7px;
+            padding: 0.75rem 1rem;
+            font-size: 0.85rem;
+            margin-top: 1rem;
+        }
+        .error-banner.visible { display: block; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.42);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            z-index: 1000;
+        }
+
+        .modal-overlay.visible {
+            display: flex;
+        }
+
+        .modal-card {
+            width: min(100%, 420px);
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 24px 64px rgba(15, 23, 42, 0.2);
+            padding: 1.35rem;
+        }
+
+        .modal-card h3 {
+            font-size: 1rem;
+            margin-bottom: 0.45rem;
+            color: #111827;
+        }
+
+        .modal-card p {
+            font-size: 0.84rem;
+            color: #6b7280;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+        }
+
+        .modal-card label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #475467;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.35rem;
+        }
+
+        .modal-card input[type="password"] {
+            width: 100%;
+            padding: 0.75rem 0.9rem;
+            border: 1.5px solid #d6dbe8;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            margin-bottom: 0.8rem;
+        }
+
+        .modal-card input[type="password"]:focus {
+            outline: none;
+            border-color: #5c6bc0;
+            box-shadow: 0 0 0 3px rgba(92,107,192,0.14);
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin-bottom: 1rem;
+            font-size: 0.84rem;
+            color: #475467;
+        }
+
+        .checkbox-row input {
+            width: 16px;
+            height: 16px;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.6rem;
+        }
+
+        .modal-error {
+            display: none;
+            margin-bottom: 0.85rem;
+            font-size: 0.82rem;
+            color: #b42318;
+        }
+
+        .modal-error.visible {
+            display: block;
+        }
+
+        /* --- Spinner --- */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* --- Responsive --- */
+        @media (max-width: 700px) {
+            .container { grid-template-columns: 1fr; }
+            .card-full { grid-column: 1; }
+            .stop-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .summary-strip {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M15 6H3v10h5m2 0h4m4 0h3v-5l-3-5h-4V6"/></svg>
+    <h1>Transport Service Cost Calculator</h1>
+    <span>Internal Use Only</span>
+</header>
+
+<div class="container">
+
+    <!-- Left Column: Inputs -->
+    <div class="card">
+        <h2><span class="icon">📍</span> Route Addresses</h2>
+
+        <div class="address-group">
+            <label for="lab-address">Lab Starting Location</label>
+            <input type="text" id="lab-address" placeholder="e.g. 123 Lab Drive, City, State"
+                   value="123 Lab Drive, Springfield, IL">
+            <div class="leg-label">Route starts and ends here</div>
+        </div>
+
+        <hr style="border:none;border-top:1px dashed #e0e0e0;margin:1.25rem 0;">
+
+        <div class="helper-note">Select a suggested address when possible for better route accuracy. Predictive suggestions require Places API (New) to be enabled for this Google Cloud project.</div>
+
+        <div class="api-key-panel">
+            <div class="api-key-copy">
+                <strong id="api-key-status-title">Google API key required</strong>
+                <span id="api-key-status-text">The key is no longer stored in this HTML file. Set it once for this browser session or store it locally on this device.</span>
+            </div>
+            <div class="api-key-actions">
+                <button class="btn-secondary" id="btn-set-api-key" type="button">Set API Key</button>
+                <button class="btn-danger" id="btn-clear-api-key" type="button">Clear</button>
+            </div>
+        </div>
+
+        <div id="stops-container">
+            <!-- Default stop pair 1 -->
+            <div class="stop-row" data-stop="1">
+                <div class="address-group">
+                    <label>Client Pickup #1</label>
+                    <input type="text" class="pickup-input" placeholder="Pickup address">
+                </div>
+                <div class="address-group">
+                    <label>Client Drop-off #1</label>
+                    <input type="text" class="dropoff-input" placeholder="Drop-off address">
+                </div>
+                <button class="btn-remove-stop" title="Remove this stop">&times;</button>
+            </div>
+        </div>
+
+        <button class="btn-add-stop" id="btn-add-stop" title="Add another pickup/drop-off pair">+ Add Stop</button>
+
+        <button class="btn-calculate" id="btn-calculate">
+            Calculate Route &amp; Cost
+        </button>
+
+        <div class="key-required-note" id="key-required-note">Set a Google API key before calculating routes. For a browser-only app, the safest approach is storing it locally in this browser and restricting the key in Google Cloud.</div>
+        <div class="error-banner" id="error-banner"></div>
+    </div>
+
+    <!-- Right Column: Results -->
+    <div class="card">
+        <h2><span class="icon">📊</span> Cost Estimate</h2>
+
+        <div class="results-placeholder" id="results-placeholder">
+            Enter addresses and click <strong>Calculate</strong> to see the cost breakdown.
+        </div>
+
+        <div class="result-breakdown" id="result-breakdown">
+            <div class="summary-strip">
+                <div class="summary-metric">
+                    <span class="summary-label">Client Stops</span>
+                    <strong id="client-stop-count"></strong>
+                </div>
+                <div class="summary-metric">
+                    <span class="summary-label">Route Segments</span>
+                    <strong id="route-segment-count"></strong>
+                </div>
+                <div class="summary-metric">
+                    <span class="summary-label">Total Distance</span>
+                    <strong id="total-distance"></strong>
+                </div>
+            </div>
+
+            <div class="section-title">Route Order</div>
+            <div class="route-order" id="route-order"></div>
+
+            <div class="section-title">Segment Summary</div>
+            <div class="summary-table-wrap">
+                <table class="summary-table">
+                    <thead>
+                        <tr>
+                            <th>Segment</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Distance</th>
+                            <th>Drive Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="legs-table-body"></tbody>
+                </table>
+            </div>
+
+            <div class="total-time-row">
+                <span>Total Driving Time</span>
+                <span id="total-time"></span>
+            </div>
+
+            <div class="section-title">Pickup / Drop-off Summary</div>
+            <div class="pair-summary-grid" id="pair-summary"></div>
+
+            <div class="pricing-section">
+                <h3>Pricing Breakdown</h3>
+                <div class="price-line">
+                    <span>Base Fee</span>
+                    <span id="base-fee"></span>
+                </div>
+                <div class="price-line">
+                    <span>Hourly Time Cost (<span id="rate-detail"></span>)</span>
+                    <span id="time-cost"></span>
+                </div>
+                <div class="price-line total">
+                    <span>Total Cost</span>
+                    <span id="total-cost"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full-width Map -->
+    <div class="card card-full">
+        <h2><span class="icon">🗺</span> Route Map</h2>
+        <div id="map">Map will appear here after calculation</div>
+    </div>
+
+</div>
+
+<div class="modal-overlay" id="api-key-modal" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="api-key-modal-title">
+                <h3 id="api-key-modal-title">Set Google API Key</h3>
+                <p>This app now loads the Google key from browser storage instead of embedding it in source. This removes it from the HTML file, but browser apps still require a restricted key.</p>
+                <div class="modal-error" id="api-key-modal-error"></div>
+                <label for="api-key-input">API Key</label>
+                <input type="password" id="api-key-input" placeholder="Paste Google Maps API key">
+                <label class="checkbox-row"><input type="checkbox" id="remember-api-key"> Remember on this device</label>
+                <div class="modal-actions">
+                        <button class="btn-secondary" id="btn-cancel-api-key" type="button">Cancel</button>
+                        <button class="btn-calculate" id="btn-save-api-key" type="button" style="width:auto;margin-top:0;">Save Key</button>
+                </div>
+        </div>
+</div>
+
+<!--
+  ============================================================
+    GOOGLE MAPS API KEY — DO NOT HARD-CODE IT HERE
+  ============================================================
+  1. Go to https://console.cloud.google.com/
+    2. Enable "Routes API", "Maps JavaScript API", and "Places API (New)"
+  3. Create an API key and restrict it to your domain
+    4. Use the app's "Set API Key" button to store it locally in the browser
+  ============================================================
+-->
+<script>
+(function () {
+        var STORAGE_KEYS = {
+                session: 'transportCalculatorGoogleMapsApiKeySession',
+                persistent: 'transportCalculatorGoogleMapsApiKeyPersistent'
+        };
+
+    const CONFIG = {
+        BASE_FEE: 50.00,
+        HOURLY_RATE: 20.00,
+                GOOGLE_MAPS_API_KEY: null
+    };
+
+    let stopCounter = 1;
+    let map = null;
+    let routePolylines = [];
+    let waypointMarkers = [];
+    let routeRequestTimeout = null;
+    let mapsReadyPromise = null;
+    let libraries = null;
+    let placesLibraryRequested = false;
+    const autocompleteInputs = new WeakSet();
+
+    const stopsContainer    = document.getElementById('stops-container');
+    const btnAddStop        = document.getElementById('btn-add-stop');
+    const btnCalculate      = document.getElementById('btn-calculate');
+    const btnSetApiKey      = document.getElementById('btn-set-api-key');
+    const btnClearApiKey    = document.getElementById('btn-clear-api-key');
+    const errorBanner       = document.getElementById('error-banner');
+    const keyRequiredNote   = document.getElementById('key-required-note');
+    const placeholder       = document.getElementById('results-placeholder');
+    const breakdown         = document.getElementById('result-breakdown');
+    const clientStopCountEl = document.getElementById('client-stop-count');
+    const routeSegmentCountEl = document.getElementById('route-segment-count');
+    const totalDistanceEl   = document.getElementById('total-distance');
+    const routeOrderEl      = document.getElementById('route-order');
+    const legsTableBody     = document.getElementById('legs-table-body');
+    const pairSummaryEl     = document.getElementById('pair-summary');
+    const totalTimeEl       = document.getElementById('total-time');
+    const baseFeeEl         = document.getElementById('base-fee');
+    const rateDetailEl      = document.getElementById('rate-detail');
+    const timeCostEl        = document.getElementById('time-cost');
+    const totalCostEl       = document.getElementById('total-cost');
+    const mapDiv            = document.getElementById('map');
+    const apiKeyStatusTitle = document.getElementById('api-key-status-title');
+    const apiKeyStatusText  = document.getElementById('api-key-status-text');
+    const apiKeyModal       = document.getElementById('api-key-modal');
+    const apiKeyInput       = document.getElementById('api-key-input');
+    const rememberApiKey    = document.getElementById('remember-api-key');
+    const apiKeyModalError  = document.getElementById('api-key-modal-error');
+    const btnCancelApiKey   = document.getElementById('btn-cancel-api-key');
+    const btnSaveApiKey     = document.getElementById('btn-save-api-key');
+
+    function getStoredApiKey() {
+        return localStorage.getItem(STORAGE_KEYS.persistent) || sessionStorage.getItem(STORAGE_KEYS.session) || '';
+    }
+
+    function hasPersistentApiKey() {
+        return !!localStorage.getItem(STORAGE_KEYS.persistent);
+    }
+
+    function setConfiguredApiKey(value) {
+        CONFIG.GOOGLE_MAPS_API_KEY = value || null;
+    }
+
+    function maskApiKey(value) {
+        if (!value) {
+            return 'Not set';
+        }
+
+        if (value.length <= 8) {
+            return 'Configured';
+        }
+
+        return value.slice(0, 4) + '...' + value.slice(-4);
+    }
+
+    function updateApiKeyStatus() {
+        var currentKey = getStoredApiKey();
+        setConfiguredApiKey(currentKey);
+
+        if (!currentKey) {
+            apiKeyStatusTitle.textContent = 'Google API key required';
+            apiKeyStatusText.textContent = 'The key is no longer stored in this HTML file. Set it once for this browser session or store it locally on this device.';
+            btnSetApiKey.textContent = 'Set API Key';
+            keyRequiredNote.classList.add('visible');
+            return;
+        }
+
+        apiKeyStatusTitle.textContent = 'Google API key stored';
+        apiKeyStatusText.textContent = maskApiKey(currentKey) + (hasPersistentApiKey() ? ' stored on this device.' : ' stored for this browser session.');
+        btnSetApiKey.textContent = 'Change Key';
+        keyRequiredNote.classList.remove('visible');
+    }
+
+    function openApiKeyModal() {
+        apiKeyModal.classList.add('visible');
+        apiKeyModal.setAttribute('aria-hidden', 'false');
+        apiKeyInput.value = getStoredApiKey();
+        rememberApiKey.checked = hasPersistentApiKey();
+        apiKeyModalError.textContent = '';
+        apiKeyModalError.classList.remove('visible');
+        setTimeout(function () {
+            apiKeyInput.focus();
+        }, 0);
+    }
+
+    function closeApiKeyModal() {
+        apiKeyModal.classList.remove('visible');
+        apiKeyModal.setAttribute('aria-hidden', 'true');
+    }
+
+    function persistApiKey(keyValue, remember) {
+        localStorage.removeItem(STORAGE_KEYS.persistent);
+        sessionStorage.removeItem(STORAGE_KEYS.session);
+
+        if (remember) {
+            localStorage.setItem(STORAGE_KEYS.persistent, keyValue);
+        } else {
+            sessionStorage.setItem(STORAGE_KEYS.session, keyValue);
+        }
+
+        updateApiKeyStatus();
+    }
+
+    function clearPersistedApiKey() {
+        localStorage.removeItem(STORAGE_KEYS.persistent);
+        sessionStorage.removeItem(STORAGE_KEYS.session);
+        setConfiguredApiKey(null);
+        updateApiKeyStatus();
+    }
+
+    function getLabField() {
+        return document.getElementById('lab-address');
+    }
+
+    function createStopRow(stopNumber) {
+        var row = document.createElement('div');
+        row.className = 'stop-row';
+        row.dataset.stop = String(stopNumber);
+        row.innerHTML =
+            '<div class="address-group">' +
+                '<label>Client Pickup #' + stopNumber + '</label>' +
+                '<input type="text" class="pickup-input" placeholder="Pickup address">' +
+            '</div>' +
+            '<div class="address-group">' +
+                '<label>Client Drop-off #' + stopNumber + '</label>' +
+                '<input type="text" class="dropoff-input" placeholder="Drop-off address">' +
+            '</div>' +
+            '<button class="btn-remove-stop" title="Remove this stop">&times;</button>';
+        return row;
+    }
+
+    function reindexStopRows() {
+        var rows = stopsContainer.querySelectorAll('.stop-row');
+        rows.forEach(function (row, index) {
+            var stopNumber = index + 1;
+            row.dataset.stop = String(stopNumber);
+            row.querySelector('.pickup-input').previousElementSibling.textContent = 'Client Pickup #' + stopNumber;
+            row.querySelector('.dropoff-input').previousElementSibling.textContent = 'Client Drop-off #' + stopNumber;
+        });
+        stopCounter = rows.length;
+    }
+
+    function showError(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.add('visible');
+    }
+
+    function clearError() {
+        errorBanner.textContent = '';
+        errorBanner.classList.remove('visible');
+    }
+
+    function setCalculatingState(isCalculating) {
+        btnCalculate.disabled = isCalculating;
+        if (isCalculating) {
+            btnCalculate.innerHTML = '<span class="spinner"></span> Calculating...';
+            return;
+        }
+        btnCalculate.innerHTML = 'Calculate Route &amp; Cost';
+    }
+
+    function clearRouteTimeout() {
+        if (routeRequestTimeout) {
+            clearTimeout(routeRequestTimeout);
+            routeRequestTimeout = null;
+        }
+    }
+
+    function clearRenderedRoute() {
+        routePolylines.forEach(function (polyline) {
+            polyline.setMap(null);
+        });
+        routePolylines = [];
+
+        waypointMarkers.forEach(function (marker) {
+            if (typeof marker.setMap === 'function') {
+                marker.setMap(null);
+            } else {
+                marker.map = null;
+            }
+        });
+        waypointMarkers = [];
+    }
+
+    function formatCurrency(value) {
+        return '$' + value.toFixed(2);
+    }
+
+    function formatDistance(meters) {
+        var miles = meters / 1609.344;
+        return (miles >= 10 ? miles.toFixed(0) : miles.toFixed(1)) + ' mi';
+    }
+
+    function formatDuration(totalSeconds) {
+        var hrs  = Math.floor(totalSeconds / 3600);
+        var mins = Math.round((totalSeconds % 3600) / 60);
+        var parts = [];
+        if (hrs > 0) parts.push(hrs + ' hr' + (hrs !== 1 ? 's' : ''));
+        if (mins > 0 || parts.length === 0) parts.push(mins + ' min' + (mins !== 1 ? 's' : ''));
+        return parts.join(' ');
+    }
+
+    function durationValueToSeconds(value) {
+        if (typeof value === 'number') {
+            return value > 100000 ? Math.round(value / 1000) : Math.round(value);
+        }
+
+        if (typeof value === 'string') {
+            var match = value.match(/^(\d+(?:\.\d+)?)s$/);
+            if (match) {
+                return Math.round(parseFloat(match[1]));
+            }
+            return 0;
+        }
+
+        if (value && typeof value.seconds === 'number') {
+            return Math.round(value.seconds);
+        }
+
+        return 0;
+    }
+
+    function getLegDurationSeconds(leg) {
+        if (typeof leg.durationMillis === 'number') {
+            return Math.round(leg.durationMillis / 1000);
+        }
+        if (typeof leg.staticDurationMillis === 'number') {
+            return Math.round(leg.staticDurationMillis / 1000);
+        }
+        if (leg.duration) {
+            return durationValueToSeconds(leg.duration);
+        }
+        if (leg.staticDuration) {
+            return durationValueToSeconds(leg.staticDuration);
+        }
+        return 0;
+    }
+
+    function getLegDistanceMeters(leg) {
+        if (typeof leg.distanceMeters === 'number') {
+            return leg.distanceMeters;
+        }
+        return 0;
+    }
+
+    async function upgradeToPlaceAutocomplete(element) {
+        if (!element || autocompleteInputs.has(element) || !window.google || !google.maps || !google.maps.places || !google.maps.places.PlaceAutocompleteElement) {
+            return;
+        }
+
+        if (element.tagName === 'GMP-PLACE-AUTOCOMPLETE') {
+            autocompleteInputs.add(element);
+            return;
+        }
+
+        var widget = new google.maps.places.PlaceAutocompleteElement({});
+        widget.className = element.className;
+        widget.id = element.id || '';
+        widget.placeholder = element.getAttribute('placeholder') || '';
+        widget.value = element.value || '';
+        widget.setAttribute('aria-label', element.getAttribute('aria-label') || widget.placeholder || 'Address');
+
+        widget.addEventListener('gmp-select', async function (event) {
+            if (!event.placePrediction) {
+                return;
+            }
+
+            var place = event.placePrediction.toPlace();
+            await place.fetchFields({ fields: ['formattedAddress'] });
+            if (place.formattedAddress) {
+                widget.value = place.formattedAddress;
+            }
+        });
+
+        element.replaceWith(widget);
+        autocompleteInputs.add(widget);
+    }
+
+    function attachAutocompleteToAllInputs() {
+        var fields = [getLabField()].concat(Array.from(stopsContainer.querySelectorAll('.pickup-input, .dropoff-input')));
+        return Promise.all(fields.map(function (field) {
+            return upgradeToPlaceAutocomplete(field);
+        }));
+    }
+
+    function buildWaypoints() {
+        var lab = getLabField().value.trim();
+        if (!lab) throw new Error('Lab Starting Location is required.');
+
+        var points = [{ label: 'Lab', address: lab }];
+        var rows = stopsContainer.querySelectorAll('.stop-row');
+        if (!rows.length) {
+            throw new Error('Add at least one pickup and drop-off stop.');
+        }
+
+        for (var i = 0; i < rows.length; i++) {
+            var pickup  = rows[i].querySelector('.pickup-input').value.trim();
+            var dropoff = rows[i].querySelector('.dropoff-input').value.trim();
+            var idx = rows[i].dataset.stop;
+
+            if (!pickup) throw new Error('Pickup address #' + idx + ' is required.');
+            if (!dropoff) throw new Error('Drop-off address #' + idx + ' is required.');
+
+            points.push({ label: 'Pickup #' + idx, address: pickup });
+            points.push({ label: 'Drop-off #' + idx, address: dropoff });
+        }
+
+        // Return to lab
+        points.push({ label: 'Lab (return)', address: lab });
+        return points;
+    }
+
+    async function ensureMapsReady() {
+        if (libraries) {
+            return libraries;
+        }
+
+        if (!mapsReadyPromise) {
+            mapsReadyPromise = loadGoogleMaps().then(async function () {
+                var loadedLibraries = await Promise.all([
+                    google.maps.importLibrary('maps'),
+                    google.maps.importLibrary('routes'),
+                    google.maps.importLibrary('marker')
+                ]);
+
+                libraries = {
+                    Map: loadedLibraries[0].Map,
+                    Route: loadedLibraries[1].Route
+                };
+
+                initMap();
+                if (!placesLibraryRequested) {
+                    placesLibraryRequested = true;
+                    google.maps.importLibrary('places').then(function () {
+                        return attachAutocompleteToAllInputs();
+                    }).catch(function () {
+                        console.warn('[Transport Calculator] Places autocomplete unavailable. Enable Places API to use address suggestions.');
+                    });
+                }
+                return libraries;
+            }).catch(function (error) {
+                mapsReadyPromise = null;
+                throw error;
+            });
+        }
+
+        return mapsReadyPromise;
+    }
+
+    function initMap() {
+        if (map || !libraries) {
+            return;
+        }
+
+        mapDiv.textContent = '';
+        map = new libraries.Map(mapDiv, {
+            center: { lat: 39.78, lng: -89.65 },
+            zoom: 7,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true,
+            mapId: 'DEMO_MAP_ID'
+        });
+    }
+
+    function buildRouteRequest(waypoints) {
+        return {
+            origin: waypoints[0].address,
+            destination: waypoints[waypoints.length - 1].address,
+            travelMode: 'DRIVING',
+            intermediates: waypoints.slice(1, -1).map(function (point) {
+                return { location: point.address };
+            }),
+            fields: ['path', 'legs', 'viewport']
+        };
+    }
+
+    function getRouteErrorMessage(error) {
+        var message = error && error.message ? error.message : String(error || 'Unknown error');
+
+        if (/routes api has not been used|routes\.googleapis\.com|permission_denied/i.test(message)) {
+            return 'Routes API is disabled for this Google Cloud project. Enable Routes API in Google Cloud Console, wait a few minutes, then retry.';
+        }
+        if (/REQUEST_DENIED|API key|authentication/i.test(message)) {
+            return 'Route request denied. Verify your API key, billing status, and enabled APIs.';
+        }
+        if (/ZERO_RESULTS|no routes/i.test(message)) {
+            return 'No driving route exists between the given addresses.';
+        }
+        if (/NOT_FOUND|geocode/i.test(message)) {
+            return 'One or more addresses could not be found. Pick a more specific address suggestion.';
+        }
+        return 'Could not calculate route. ' + message;
+    }
+
+    async function calculate() {
+        clearError();
+
+        if (!getStoredApiKey()) {
+            keyRequiredNote.classList.add('visible');
+            openApiKeyModal();
+            return;
+        }
+
+        var waypoints;
+        try {
+            waypoints = buildWaypoints();
+        } catch (e) {
+            showError(e.message);
+            return;
+        }
+
+        setCalculatingState(true);
+        clearRouteTimeout();
+        clearRenderedRoute();
+
+        routeRequestTimeout = setTimeout(function () {
+            setCalculatingState(false);
+            showError('Route request timed out. Check your API key, billing status, API restrictions, and that Routes API is enabled.');
+        }, 15000);
+
+        try {
+            await ensureMapsReady();
+            initMap();
+
+            var result = await libraries.Route.computeRoutes(buildRouteRequest(waypoints));
+            clearRouteTimeout();
+            setCalculatingState(false);
+
+            if (!result.routes || !result.routes.length) {
+                showError('No routes available for the provided addresses.');
+                return;
+            }
+
+            var route = result.routes[0];
+            renderResults(route, waypoints);
+            await renderMap(route);
+        } catch (error) {
+            clearRouteTimeout();
+            setCalculatingState(false);
+            showError(getRouteErrorMessage(error));
+        }
+    }
+
+    function renderResults(route, waypoints) {
+        var legs = route.legs || [];
+        var totalSeconds = 0;
+        var totalDistanceMeters = 0;
+        var stopPairCount = (waypoints.length - 2) / 2;
+
+        routeOrderEl.innerHTML = '';
+        legsTableBody.innerHTML = '';
+        pairSummaryEl.innerHTML = '';
+
+        waypoints.forEach(function (point, index) {
+            var pill = document.createElement('div');
+            pill.className = 'route-pill';
+            pill.innerHTML = '<span class="step-number">' + (index + 1) + '</span><span>' + escapeHtml(point.label) + '</span>';
+            routeOrderEl.appendChild(pill);
+        });
+
+        legs.forEach(function (leg, index) {
+            var durationSeconds = getLegDurationSeconds(leg);
+            var distanceMeters = getLegDistanceMeters(leg);
+            totalSeconds += durationSeconds;
+            totalDistanceMeters += distanceMeters;
+
+            var row = document.createElement('tr');
+            row.innerHTML =
+                '<td class="table-emphasis">Leg ' + (index + 1) + '</td>' +
+                '<td>' + escapeHtml(waypoints[index].label) + '</td>' +
+                '<td>' + escapeHtml(waypoints[index + 1].label) + '</td>' +
+                '<td>' + formatDistance(distanceMeters) + '</td>' +
+                '<td>' + formatDuration(durationSeconds) + '</td>';
+            legsTableBody.appendChild(row);
+        });
+
+        for (var pairIndex = 0; pairIndex < stopPairCount; pairIndex++) {
+            var pickupWaypoint = waypoints[(pairIndex * 2) + 1];
+            var dropoffWaypoint = waypoints[(pairIndex * 2) + 2];
+            var pickupToDropoffLeg = legs[(pairIndex * 2) + 1];
+            var card = document.createElement('div');
+            card.className = 'pair-card';
+            card.innerHTML =
+                '<h4>Stop Pair #' + (pairIndex + 1) + '</h4>' +
+                '<p><strong>Pickup:</strong> ' + escapeHtml(pickupWaypoint.address) + '</p>' +
+                '<p><strong>Drop-off:</strong> ' + escapeHtml(dropoffWaypoint.address) + '</p>' +
+                '<p class="pair-metric">Client leg: ' + formatDuration(getLegDurationSeconds(pickupToDropoffLeg)) + ' • ' + formatDistance(getLegDistanceMeters(pickupToDropoffLeg)) + '</p>';
+            pairSummaryEl.appendChild(card);
+        }
+
+        clientStopCountEl.textContent = stopPairCount + ' stop' + (stopPairCount !== 1 ? 's' : '');
+        routeSegmentCountEl.textContent = legs.length + ' leg' + (legs.length !== 1 ? 's' : '');
+        totalDistanceEl.textContent = formatDistance(totalDistanceMeters);
+
+        var totalHours = totalSeconds / 3600;
+        totalTimeEl.textContent = formatDuration(totalSeconds);
+
+        var timeCost  = CONFIG.HOURLY_RATE * totalHours;
+        var totalCost = CONFIG.BASE_FEE + timeCost;
+
+        baseFeeEl.textContent    = formatCurrency(CONFIG.BASE_FEE);
+        rateDetailEl.textContent = formatCurrency(CONFIG.HOURLY_RATE) + '/hr × ' + totalHours.toFixed(2) + ' hrs';
+        timeCostEl.textContent   = formatCurrency(timeCost);
+        totalCostEl.textContent  = formatCurrency(totalCost);
+
+        placeholder.style.display = 'none';
+        breakdown.classList.add('visible');
+    }
+
+    async function renderMap(route) {
+        if (!map) {
+            initMap();
+        }
+
+        clearRenderedRoute();
+        routePolylines = route.createPolylines();
+        routePolylines.forEach(function (polyline) {
+            polyline.setMap(map);
+        });
+
+        waypointMarkers = await route.createWaypointAdvancedMarkers({ map: map });
+
+        if (route.viewport) {
+            map.fitBounds(route.viewport, 60);
+        }
+    }
+
+    function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+    }
+
+    function loadGoogleMaps() {
+        if (!CONFIG.GOOGLE_MAPS_API_KEY || CONFIG.GOOGLE_MAPS_API_KEY === 'YOUR_API_KEY_HERE') {
+            console.warn(
+                '[Transport Calculator] Google Maps API key not set.\n' +
+                'Use the Set API Key button to store your actual key in browser storage.'
+            );
+            mapDiv.textContent = 'Google Maps API key not configured. Use the Set API Key button.';
+            return Promise.reject(new Error('Google Maps API key not configured.'));
+        }
+
+        if (window.google && google.maps && google.maps.importLibrary) {
+            return Promise.resolve();
+        }
+
+        return new Promise(function (resolve, reject) {
+            function waitForImportLibrary(attempt) {
+                if (window.google && google.maps && typeof google.maps.importLibrary === 'function') {
+                    resolve();
+                    return;
+                }
+
+                if (attempt >= 50) {
+                    reject(new Error('Modern Google Maps libraries did not initialize correctly.'));
+                    return;
+                }
+
+                setTimeout(function () {
+                    waitForImportLibrary(attempt + 1);
+                }, 100);
+            }
+
+            window.gm_authFailure = function () {
+                clearRouteTimeout();
+                setCalculatingState(false);
+                showError('Google Maps authentication failed. Verify the API key, billing account, and key restrictions (HTTP referrers).');
+                mapDiv.textContent = 'Google Maps authentication failed. Check API key setup.';
+                reject(new Error('Google Maps authentication failed.'));
+            };
+
+            var script = document.createElement('script');
+            script.src = 'https://maps.googleapis.com/maps/api/js?key=' +
+                         encodeURIComponent(CONFIG.GOOGLE_MAPS_API_KEY) +
+                         '&loading=async&v=weekly';
+            script.async = true;
+            script.defer = true;
+            script.onload = function () {
+                waitForImportLibrary(0);
+            };
+            script.onerror = function () {
+                clearRouteTimeout();
+                setCalculatingState(false);
+                showError('Failed to load Google Maps script. Check internet access and key restrictions.');
+                reject(new Error('Failed to load Google Maps script.'));
+            };
+            document.head.appendChild(script);
+        });
+    }
+
+    btnAddStop.addEventListener('click', function () {
+        var row = createStopRow(stopCounter + 1);
+        stopsContainer.appendChild(row);
+        reindexStopRows();
+        attachAutocompleteToAllInputs();
+    });
+
+    stopsContainer.addEventListener('click', function (event) {
+        var removeButton = event.target.closest('.btn-remove-stop');
+        if (!removeButton) {
+            return;
+        }
+
+        var rows = stopsContainer.querySelectorAll('.stop-row');
+        if (rows.length === 1) {
+            rows[0].querySelector('.pickup-input').value = '';
+            rows[0].querySelector('.dropoff-input').value = '';
+            return;
+        }
+
+        removeButton.closest('.stop-row').remove();
+        reindexStopRows();
+    });
+
+    btnCalculate.addEventListener('click', function () {
+        calculate();
+    });
+
+    btnSetApiKey.addEventListener('click', function () {
+        openApiKeyModal();
+    });
+
+    btnClearApiKey.addEventListener('click', function () {
+        clearPersistedApiKey();
+        window.location.reload();
+    });
+
+    btnCancelApiKey.addEventListener('click', function () {
+        closeApiKeyModal();
+    });
+
+    btnSaveApiKey.addEventListener('click', function () {
+        var trimmedKey = apiKeyInput.value.trim();
+        if (!trimmedKey) {
+            apiKeyModalError.textContent = 'Enter a Google Maps API key.';
+            apiKeyModalError.classList.add('visible');
+            return;
+        }
+
+        persistApiKey(trimmedKey, rememberApiKey.checked);
+        closeApiKeyModal();
+        window.location.reload();
+    });
+
+    apiKeyModal.addEventListener('click', function (event) {
+        if (event.target === apiKeyModal) {
+            closeApiKeyModal();
+        }
+    });
+
+    apiKeyInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            btnSaveApiKey.click();
+        }
+    });
+
+    updateApiKeyStatus();
+    ensureMapsReady().catch(function (error) {
+        if (!error || !error.message || /authentication failed/i.test(error.message)) {
+            return;
+        }
+        console.warn('[Transport Calculator]', error.message);
+    });
+})();
+</script>
+
+</body>
+</html>
